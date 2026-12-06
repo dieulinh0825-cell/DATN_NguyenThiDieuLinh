@@ -1,0 +1,11 @@
+.venv/
+.env
+__pycache__/
+.pytest_cache/
+instance/
+secrets/
+*service-account*.json
+firmware/ESP32_IOT_Tran/floodwatch_config.h
+.pio/
+.arduino/
+artifacts/

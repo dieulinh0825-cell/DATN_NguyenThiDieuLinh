@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="vi">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142239">
+  <title>FloodWatch · Theo dõi ngập</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}?v=3">
+</head>
+
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="FloodWatch trang chủ">
+      <span class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none">
+          <path d="M14 3C11 7 6 12 6 17a8 8 0 0 0 16 0c0-5-5-10-8-14Z" stroke="currentColor" stroke-width="1.8" />
+          <path d="M9 17c3-3 7 3 10 0M10 21h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+      </span>
+      <span>FloodWatch<span class="brand-subtitle">QUAN TRẮC & CẢNH BÁO NGẬP</span></span>
+    </a>
+    <div class="header-meta"><span class="header-caption">ESP32 / NEO-6M / JSN-SR04T</span><span
+        class="version">V2</span></div>
+    <button id="settings-button" class="header-button" type="button">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M4 7h16M4 17h16M8 4v6M16 14v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+      Ngưỡng cảnh báo
+    </button>
+  </header>
+
+  <main class="dashboard">
+    <section class="overview" aria-labelledby="page-title">
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">TRUNG TÂM GIÁM SÁT</div>
+          <h1 id="page-title">Toàn cảnh khu vực<span>.</span></h1>
+          <p class="muted intro">Theo dõi vị trí, kết nối và mức cảnh báo của các trạm.</p>
+        </div>
+        <div id="source-badge" class="source-badge"></div>
+      </div>
+      <div class="stats" aria-label="Tổng quan thiết bị">
+        <div class="stat-card"><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none">
+              <rect x="6" y="3" width="12" height="18" rx="3" />
+              <path d="M10 7h4M11 17h2" />
+            </svg></span>
+          <div><span>Tổng số thiết bị</span><strong id="total">—</strong></div><span class="stat-index"
+            aria-hidden="true">01</span>
+        </div>
+        <div class="stat-card"><span class="stat-icon online-icon" aria-hidden="true"><svg viewBox="0 0 24 24"
+              fill="none">
+              <path d="M3 8a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0M9 16a4 4 0 0 1 6 0" />
+              <circle cx="12" cy="20" r=".6" />
+            </svg></span>
+          <div><span>Đang kết nối</span><strong id="online">—</strong></div><span class="stat-index"
+            aria-hidden="true">02</span>
+        </div>
+        <div class="stat-card alert-stat"><span class="stat-icon alert-icon" aria-hidden="true"><svg viewBox="0 0 24 24"
+              fill="none">
+              <path d="m10.3 4-8 14a2 2 0 0 0 1.7 3h16a2 2 0 0 0 1.7-3l-8-14a2 2 0 0 0-3.4 0ZM12 9v5M12 17v.5" />
+            </svg></span>
+          <div><span>Cần chú ý</span><strong id="alerts">—</strong></div><span class="stat-index"
+            aria-hidden="true">03</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <section class="map-section" aria-labelledby="map-title">
+        <div class="panel-heading map-heading">
+          <div>
+            <div class="eyebrow">KHÔNG GIAN QUAN TRẮC</div>
+            <h2 id="map-title">Bản đồ thiết bị</h2>
+          </div>
+          <div class="map-actions">
+            <select id="map-layer-select" aria-label="Chọn nền bản đồ">
+              <option value="google_street">Google Maps</option>
+              <option value="google_sat">Vệ tinh Hybrid</option>
+              <option value="carto">CartoDB Voyager</option>
+              <option value="osm">OpenStreetMap</option>
+            </select>
+            <button id="fit-map" class="secondary" type="button" disabled><span aria-hidden="true">⌖</span> Tất cả
+              trạm</button>
+            <button id="sidebar-open-btn" class="secondary sidebar-open-btn" type="button" title="Mở danh sách trạm"
+              aria-label="Mở danh sách trạm" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.8" />
+                <path d="M15 3v18M9 9l3 3-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                  stroke-linejoin="round" />
+              </svg> Trạm quan trắc</button>
+          </div>
+        </div>
+        <div class="map-panel" aria-label="Bản đồ vị trí các trạm">
+          <div id="map"></div>
+          <div id="map-placeholder" class="map-placeholder">
+            <div class="map-notice"><span class="notice-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none">
+                  <path d="m5 12 12-5 14 5 12-5v29l-12 5-14-5-12 5V12Zm12-5v29m14-24v29" stroke="currentColor"
+                    stroke-width="1.5" />
+                  <circle cx="24" cy="22" r="7" fill="#f7f9fc" stroke="currentColor" stroke-width="1.5" />
+                  <path d="m24 29 0 5" stroke="currentColor" stroke-width="1.5" />
+                </svg></span>
+              <div class="eyebrow">GOOGLE MAPS</div>
+              <h3>Kết nối bản đồ khu vực</h3>
+              <p id="map-message">Đang khởi tạo bản đồ…</p>
+            </div>
+          </div>
+          <div class="map-toolbar"><span id="connection" role="status">Đang kết nối…</span></div>
+          <div id="error" class="error-banner" role="alert" hidden></div>
+          <div id="tile-error" class="tile-error" role="status" hidden>Không tải được một phần nền bản đồ. Kiểm tra
+            Internet hoặc chọn nền bản đồ khác.</div>
+          <div class="map-coordinate-label" aria-hidden="true">GPS <span>/</span> WGS 84</div>
+        </div>
+        <div class="legend" aria-label="Chú giải mức cảnh báo"><span class="legend-title">MỨC CẢNH BÁO</span><span><i
+              class="normal"></i>Bình thường</span><span id="legend-watch"><i class="watch"></i>Theo dõi</span><span
+            id="legend-warning"><i class="warning"></i>Cảnh báo</span><span id="legend-danger"><i
+              class="danger"></i>Nguy hiểm</span><span><i class="unknown"></i>Chưa có dữ liệu</span></div>
+      </section>
+
+      <aside id="sidebar" class="sidebar" aria-label="Thiết bị và chi tiết trạm">
+        <div class="panel-heading">
+          <div>
+            <div class="eyebrow">DANH SÁCH QUẢN LÝ</div>
+            <h2>Trạm quan trắc</h2>
+          </div>
+          <div class="sidebar-heading-actions">
+            <span id="device-count" class="count-badge">—</span>
+            <button id="sidebar-close-btn" class="sidebar-close-btn" type="button" title="Đóng bảng trạm quan trắc"
+              aria-label="Đóng thanh trạm quan trắc">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="sidebar-body">
+          <label class="search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m16 16 4 4" />
+            </svg><input id="search" type="search" placeholder="Tìm tên hoặc mã thiết bị"
+              aria-label="Tìm thiết bị"></label>
+          <div id="device-list" class="device-list">
+            <p class="muted">Đang tải dữ liệu…</p>
+          </div>
+          <article id="detail" class="detail-card" aria-label="Chi tiết trạm đã chọn" hidden></article>
+          <div class="sidebar-note"><span class="note-label">VỀ DỮ LIỆU V2</span>
+            <p>Trạm JSN-SR04T tính mực nước từ độ cao lắp đặt trừ khoảng cách đo được. Khi số đo không hợp lệ hoặc đã
+              cũ, hiển thị “—”. Trạm dùng dữ liệu tĩnh vẫn được ghi rõ là mô phỏng.</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <footer class="page-footer"><span>FloodWatch <b>/</b> Hệ thống quan trắc ngập</span><span>Định vị GPS · Cảnh báo
+        theo trạm</span></footer>
+  </main>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form">
+      <div class="dialog-heading">
+        <div>
+          <div class="eyebrow">TÙY CHỈNH HIỂN THỊ</div>
+          <h2 id="settings-title">Ngưỡng cảnh báo</h2>
+        </div><button type="button" id="close-settings" class="icon-button" aria-label="Đóng">×</button>
+      </div>
+      <p class="muted">Tùy chỉnh ngưỡng hiển thị cảnh báo trực tiếp trên trình duyệt theo ý bạn. Mực nước đạt ngưỡng sẽ
+        đổi màu cảnh báo tương ứng.</p>
+      <label>Theo dõi (cm)<input name="watch_cm" type="number" min="0.1" max="1000" step="any" required></label>
+      <label>Cảnh báo (cm)<input name="warning_cm" type="number" min="0.1" max="1000" step="any" required></label>
+      <label>Nguy hiểm (cm)<input name="danger_cm" type="number" min="0.1" max="1000" step="any" required></label>
+      <p id="settings-message" role="status"></p>
+      <button type="submit" class="primary">Áp dụng ngưỡng <span aria-hidden="true">✓</span></button>
+    </form>
+  </dialog>
+  <script id="client-config" type="application/json">{{ client_config | tojson }}</script>
+  <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='app.js') }}?v=8" defer></script>
+</body>
+
+</html>
